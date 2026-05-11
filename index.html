@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Storybook</title>
+    <style>
+        /* General Styles */
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Comic Sans MS', 'Chalkboard SE', sans-serif;
+            background-color: #f0f8ff;
+            display: flex;
+            flex-direction: column; /* Stack header, screen, and footer vertically */
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Header and Footer Styles */
+        .app-header {
+            width: 100%;
+            height: 60px;
+            background-color: #ff9900;
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 28px;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            z-index: 10;
+        }
+
+        .app-footer {
+            width: 100%;
+            height: 70px;
+            background-color: #333;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .footer-btn {
+            background: none;
+            color: white;
+            border: none;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            padding: 10px;
+            margin: 0;
+            box-shadow: none;
+            border-radius: 5px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .footer-btn:hover {
+            background-color: #555;
+            transform: none;
+        }
+
+        .footer-btn:active {
+            transform: scale(0.95);
+            box-shadow: none;
+        }
+
+        .screen {
+            display: none; /* Hides all screens by default */
+            width: 100vw;
+            flex-grow: 1; /* Automatically takes up the remaining space between header and footer */
+            text-align: center;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            overflow-y: auto;
+        }
+
+        /* Show the active screen */
+        .active {
+            display: flex;
+        }
+
+        /* Home Page Specific Styles */
+        #home-page {
+            background-image: url('background.png');
+            background-size: cover;
+            background-position: center;
+            cursor: pointer; 
+        }
+
+        .home-overlay {
+            background-color: rgba(255, 255, 255, 0.9);
+            padding: 40px;
+            border-radius: 20px;
+            border: 4px dashed #ffcc00;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+        }
+
+        /* Buttons */
+        button {
+            padding: 15px 30px;
+            font-size: 24px;
+            font-weight: bold;
+            background-color: #ff9900;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            margin: 10px;
+            box-shadow: 0px 4px 0px #cc7a00;
+            transition: all 0.1s;
+            font-family: inherit;
+        }
+
+        button:active {
+            transform: translateY(4px);
+            box-shadow: 0px 0px 0px #cc7a00;
+        }
+        
+        button.secondary {
+            background-color: #4CAF50;
+            box-shadow: 0px 4px 0px #388E3C;
+        }
+        
+        button.secondary:active {
+            box-shadow: 0px 0px 0px #388E3C;
+        }
+
+        /* Story Viewer Layout (Split Screen) */
+        .story-wrapper {
+            display: flex;
+            flex-direction: row;
+            width: 95%;
+            max-width: 1300px;
+            height: 65vh;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        .story-left {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            background-color: #fff;
+        }
+
+        .story-right {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 40px;
+            font-size: 50px;
+            text-align: left;
+            background-color: #fff5ee;
+            border-left: 4px dashed #ffcc00;
+            line-height: 1.5;
+        }
+
+        /* Story Images */
+        .story-image {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            border-radius: 10px;
+        }
+
+        /* Click to Reveal Blanks */
+        .reveal-word {
+            display: inline-block;
+            min-width: 100px;
+            background-color: #ccc;
+            color: transparent;
+            padding: 0 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            border-bottom: 4px solid #999;
+            transition: all 0.3s;
+            user-select: none;
+            text-align: center;
+        }
+
+        .reveal-word.revealed {
+            background-color: transparent;
+            color: #ff1493; /* Pink answer color */
+            border-bottom: none;
+            cursor: default;
+        }
+
+        /* Progress Text */
+        #page-indicator {
+            font-size: 20px;
+            color: #666;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+
+        /* Card Page Styles */
+        .letter-blank {
+            color: transparent;
+            text-decoration: none; 
+            border-bottom: 4px dashed #cc99ff;
+            display: inline-block;
+            min-width: 120px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .letter-blank.revealed {
+            color: red;
+            border-bottom-color: transparent;
+            cursor: pointer;
+        }
+
+        .letter-blank.drag-over {
+            background-color: #f0e6ff;
+            border-bottom: 4px dashed #9370db;
+        }
+
+        .word-box {
+            background-color: #e6e6fa;
+            color: red;
+            padding: 10px 20px;
+            border-radius: 10px;
+            border: 2px solid #cc99ff;
+            font-size: 24px;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            user-select: none;
+            font-family: 'Comic Sans MS', sans-serif;
+            cursor: pointer;
+        }
+
+        /* Flip Card Styles for Q&A */
+        .flip-card {
+            background-color: transparent;
+            width: 180px;
+            height: 180px;
+            perspective: 1000px;
+            margin: 15px;
+            cursor: pointer;
+        }
+
+        .flip-card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+
+        .flip-card.flipped .flip-card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .flip-card-front, .flip-card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 20px;
+            border: 6px solid #ccc;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+            font-size: 80px;
+        }
+
+        .flip-card-front {
+            background-color: #fff;
+        }
+
+        .flip-card-back {
+            background-color: #4CAF50;
+            color: white;
+            transform: rotateY(180deg);
+            font-size: 32px;
+            font-weight: bold;
+            border-color: #4CAF50;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <div class="app-header">Interactive Storybook</div>
+
+    <!-- User's Local Audio Element for Home Page -->
+    <audio id="home-sound" src="sound.mp3" preload="auto"></audio>
+
+    <!-- 1. HOME PAGE -->
+    <div id="home-page" class="screen active" onclick="playHomeSound()">
+        <div class="home-overlay">
+            <h1 style="font-size: 55px; color: #ff6600; margin-top: 0;">Welcome to our Story!</h1>
+            <button onclick="goToScreen('story-page'); event.stopPropagation();">Start Story Time!</button>
+        </div>
+    </div>
+
+    <!-- 2. STORY TIME PAGE -->
+    <div id="story-page" class="screen" style="background-color: #ffe4e1;">
+        <h1 style="color: #ff1493; margin-top: 10px; margin-bottom: 10px;">Story Time</h1>
+        
+        <div id="page-indicator">Page 1 of 19</div>
+        
+        <div class="story-wrapper">
+            <!-- Left Side: Image -->
+            <div class="story-left">
+                <img id="current-story-img" src="1.jpg" alt="Story Illustration" class="story-image" onerror="this.alt='Image not found: ' + this.src">
+            </div>
+            
+            <!-- Right Side: Text -->
+            <div class="story-right">
+                <div id="current-story-text"></div>
+            </div>
+        </div>
+        
+        <div style="display: flex; gap: 20px;">
+            <button id="prev-btn" class="secondary" onclick="prevPage()" style="display: none;">Back</button>
+            <button id="next-btn" onclick="nextPage()">Next Page</button>
+        </div>
+    </div>
+
+    <!-- 3. Q&A PAGE -->
+    <div id="qa-page" class="screen" style="background-color: #e0ffff;">
+        <h1 style="color: #008b8b; font-size: 55px; margin-top: 20px; margin-bottom: 20px;">Question & Answer Time!</h1>
+        
+        <div id="quiz-container" style="background: white; padding: 40px; border-radius: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); max-width: 1000px; width: 90%; margin-bottom: 30px; text-align: center;">
+            <h2 id="question-text" style="color: #333; margin-bottom: 30px; font-size: 40px; line-height: 1.4;">Loading question...</h2>
+            
+            <div id="choices-container" style="display: flex; justify-content: center; gap: 30px; flex-wrap: wrap; margin-bottom: 30px;">
+                <!-- Choices injected by JS -->
+            </div>
+
+            <div id="quiz-feedback" style="font-size: 32px; font-weight: bold; min-height: 45px; margin-bottom: 20px;"></div>
+            
+            <button id="next-question-btn" class="secondary" style="display: none; margin: 0 auto; font-size: 28px; padding: 15px 40px;" onclick="nextQuestion()">Next Question</button>
+        </div>
+
+        <button id="finish-qa-btn" style="display: none; font-size: 28px; padding: 15px 40px;" onclick="goToScreen('thank-you-page')">Finish Lesson</button>
+    </div>
+
+    <!-- 4. THANK YOU PAGE -->
+    <div id="thank-you-page" class="screen" style="background-color: #f5f5dc;">
+        <h1 style="font-size: 70px; color: #8b4513; margin-bottom: 10px;">Thank You!</h1>
+        <p style="font-size: 35px; color: #555;">Great job listening and answering questions today!</p>
+        
+        <button class="secondary" onclick="resetStory()">Read Again</button>
+    </div>
+
+    <!-- 5. REVIEW PAGE -->
+    <div id="review-page" class="screen" style="background-color: #fff0f5;">
+        <h1 style="color: #c71585; font-size: 50px;">Story Review</h1>
+        <p style="font-size: 28px;">Let's talk about what happened in the story!</p>
+        <div style="background: white; padding: 20px; border-radius: 15px; border: 3px solid #ffb6c1; max-width: 600px; margin-top: 20px;">
+            <p style="font-size: 22px;">Teacher Notes: Discuss the main events, characters, and the lesson of the story with the class.</p>
+        </div>
+    </div>
+
+    <!-- 6. CARD PAGE -->
+    <div id="card-page" class="screen" style="background-color: #fdf9ff;">
+        <h1 style="color: #6a5acd; font-size: 50px; margin-top: 10px; margin-bottom: 20px;">Make a Mother's Day Card</h1>
+        
+        <div class="letter-container" style="background: white; border: 4px solid #cc99ff; border-radius: 20px; width: 90%; max-width: 800px; padding: 40px; box-shadow: 0 10px 20px rgba(0,0,0,0.1); margin-bottom: 20px; font-size: 32px; text-align: left; line-height: 1.6; color: black; position: relative; overflow: hidden; font-family: 'Chalkboard SE', sans-serif;">
+            <div class="letter-floral" style="position: absolute; top: -10px; left: 0; right: 0; height: 70px; background-image: linear-gradient(to right, #9370db, #d8bfd8, #e6e6fa, #d8bfd8, #9370db); display: flex; justify-content: center; align-items: center; border-radius: 20px 20px 0 0; border-bottom: 4px dashed #cc99ff;">
+                <span style="font-size: 60px;">🌸🌼💜</span>
+            </div>
+            
+            <div style="margin-top: 80px;">
+                <p>Dear <span class="letter-blank"></span>,</p>
+                <p><span class="letter-blank"></span> Mother's day!</p>
+                <p>You are the <span class="letter-blank"></span> mom in the world.</p>
+                <p><span class="letter-blank"></span> so much.</p>
+                <p>Thank <span class="letter-blank"></span> for everything.</p>
+                <br>
+                <p>Love,</p>
+                <p style="text-align: right; margin-top: -20px; color: #999; font-size: 24px;">Your Name:</p>
+                <p style="text-align: right; margin-top: 5px; color: #999; font-size: 28px;">________</p>
+            </div>
+        </div>
+
+        <div class="word-bank-container" style="background: #fdfdff; border: 3px solid #6a5acd; border-radius: 15px; width: 90%; max-width: 800px; padding: 20px; box-shadow: 0 5px 10px rgba(0,0,0,0.1); margin-bottom: 30px;">
+            <h3 style="color: #6a5acd; font-size: 28px; margin-top: 0; margin-bottom: 15px;">Word Bank</h3>
+            <div style="display: flex; justify-content: center; gap: 15px; flex-wrap: wrap;">
+                <div class="word-box" id="wb-happy">Happy</div>
+                <div class="word-box" id="wb-love">I love you</div>
+                <div class="word-box" id="wb-best">best</div>
+                <div class="word-box" id="wb-you">you</div>
+                <div class="word-box" id="wb-mom">Mom</div>
+                <div class="word-box" id="wb-card">card</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 7. EXIT PAGE -->
+    <div id="exit-page" class="screen" style="background-color: #2f4f4f; color: white;">
+        <h1 style="font-size: 60px; color: #ffebcd;">Goodbye!</h1>
+        <p style="font-size: 30px;">See you next time for another great story.</p>
+    </div>
+
+    <!-- Footer Navigation -->
+    <div class="app-footer">
+        <button class="footer-btn" onclick="goToScreen('home-page')">🏠 Home</button>
+        <button class="footer-btn" onclick="goToScreen('story-page')">📖 Story</button>
+        <button class="footer-btn" onclick="goToScreen('qa-page')">❓ Questions</button>
+        <button class="footer-btn" onclick="goToScreen('review-page')">📝 Review</button>
+        <button class="footer-btn" onclick="goToScreen('card-page')">🌟 Card</button>
+        <button class="footer-btn" onclick="goToScreen('exit-page')">🚪 Exit</button>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // --- BUILT-IN SOUND GENERATORS (No external files needed for Quiz!) ---
+        let audioCtx;
+
+        function initAudioCtx() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // Fun "Pop" sound for the flip cards
+        function playPopSound() {
+            initAudioCtx();
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + 0.1);
+            
+            gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            
+            osc.start(audioCtx.currentTime);
+            osc.stop(audioCtx.currentTime + 0.1);
+        }
+
+        // Happy "Chime/Point" sound for correct answers
+        function playSuccessSound() {
+            initAudioCtx();
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            osc.type = 'triangle';
+            
+            // Play a quick C - E - G arpeggio (Happy Sound!)
+            osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5
+            osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.1); // E5
+            osc.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.2); // G5
+            
+            gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+            gainNode.gain.linearRampToValueAtTime(0.3, audioCtx.currentTime + 0.05);
+            gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime + 0.25);
+            gainNode.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.4);
+            
+            osc.start(audioCtx.currentTime);
+            osc.stop(audioCtx.currentTime + 0.4);
+        }
+
+        // Global Navigation Logic
+        function goToScreen(screenId) {
+            const screens = document.querySelectorAll('.screen');
+            screens.forEach(screen => {
+                screen.classList.remove('active');
+            });
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        // Story Viewer Logic
+        const pageSequence = [1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
+        let currentSequenceIndex = 0;
+        const totalPages = pageSequence.length;
+
+        // Story Text Content
+        const storyTextData = {
+            1: "",
+            2: "This is my mum.",
+            3: "She has superpowers.",
+            4: "She can see everything.",
+            5: "She is very strong.",
+            6: "What’s this?<br><br>It’s an <span class='reveal-word' onclick='this.classList.add(\"revealed\")'>octopus</span>. <span style='font-size: 28px; color: #888;'>(Click the box)</span><br><br>It has many arms.",
+            7: "She can do many things at the same time.",
+            8: "It’s a <span class='reveal-word' onclick='this.classList.add(\"revealed\")'>mouse</span>.<br><br>It has big <span class='reveal-word' onclick='this.classList.add(\"revealed\")'>ears</span>.",
+            9: "She can hear everything.",
+            12: "It’s a <span class='reveal-word' onclick='this.classList.add(\"revealed\")'>turtle</span>.",
+            13: "She has super speed.",
+            14: "Who’s she?<br><br>She’s a <span class='reveal-word' onclick='this.classList.add(\"revealed\")'>nurse</span>.",
+            15: "If I get hurt, she can help.",
+            16: "They can <span class='reveal-word' onclick='this.classList.add(\"revealed\")'>sing</span>.",
+            17: "My mum can sing too!",
+            18: "My mum gives me food.",
+            19: "My mum is a supermum.",
+            20: "She can do many things.",
+            21: "She gives the best hugs!"
+        };
+
+        // Function to play sound on the home page (Now uses built-in code!)
+        function playHomeSound() {
+            initAudioCtx();
+            
+            // Generate a magical "harp strum" sound built into the code
+            const notes = [261.63, 329.63, 392.00, 523.25]; // C4, E4, G4, C5
+            notes.forEach((freq, i) => {
+                const osc = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+                osc.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime + i * 0.1);
+                
+                gainNode.gain.setValueAtTime(0, audioCtx.currentTime + i * 0.1);
+                gainNode.gain.linearRampToValueAtTime(0.3, audioCtx.currentTime + i * 0.1 + 0.05);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + i * 0.1 + 0.6);
+                
+                osc.start(audioCtx.currentTime + i * 0.1);
+                osc.stop(audioCtx.currentTime + i * 0.1 + 0.7);
+            });
+        }
+
+        // Function to update the story image and buttons
+        function updateStoryUI() {
+            const currentPageId = pageSequence[currentSequenceIndex];
+            const storyImg = document.getElementById('current-story-img');
+            const storyText = document.getElementById('current-story-text');
+            const prevBtn = document.getElementById('prev-btn');
+            const nextBtn = document.getElementById('next-btn');
+            const indicator = document.getElementById('page-indicator');
+
+            // Update text for the current page
+            storyText.innerHTML = storyTextData[currentPageId] || "";
+
+            // Handle special character pages, otherwise use default .jpg
+            const specialPages = {
+                6: 'octopus.png',
+                8: 'mouse.png',
+                12: 'turtle.png',
+                14: 'nurse.png',
+                16: 'singer.png'
+            };
+
+            if (specialPages[currentPageId]) {
+                storyImg.src = specialPages[currentPageId];
+            } else {
+                storyImg.src = currentPageId + '.jpg';
+            }
+            
+            indicator.innerText = `Page ${currentSequenceIndex + 1} of ${totalPages}`;
+
+            // Hide the 'Back' button if we are on the first page
+            if (currentSequenceIndex === 0) {
+                prevBtn.style.display = 'none';
+            } else {
+                prevBtn.style.display = 'block';
+            }
+
+            // Change 'Next' button text if we are on the last page
+            if (currentSequenceIndex === totalPages - 1) {
+                nextBtn.innerText = 'Go to Q&A';
+                nextBtn.style.backgroundColor = '#008b8b'; // Change color to match Q&A
+                nextBtn.style.boxShadow = '0px 4px 0px #006666';
+            } else {
+                nextBtn.innerText = 'Next Page';
+                nextBtn.style.backgroundColor = '#ff9900'; // Default orange
+                nextBtn.style.boxShadow = '0px 4px 0px #cc7a00';
+            }
+        }
+
+        // Function to go to the next page
+        function nextPage() {
+            if (currentSequenceIndex < totalPages - 1) {
+                currentSequenceIndex++;
+                updateStoryUI();
+            } else {
+                // If we are on the last page and click Next, go to Q&A
+                goToScreen('qa-page');
+            }
+        }
+
+        // Function to go to the previous page
+        function prevPage() {
+            if (currentSequenceIndex > 0) {
+                currentSequenceIndex--;
+                updateStoryUI();
+            }
+        }
+
+        // Function to reset the story when "Read Again" is clicked
+        function resetStory() {
+            currentSequenceIndex = 0;
+            updateStoryUI();
+            
+            // Reset quiz
+            currentQuestionIndex = 0;
+            document.getElementById('choices-container').style.pointerEvents = 'auto';
+            loadQuestion();
+            
+            goToScreen('home-page');
+        }
+
+        // --- INTERACTIVE QUIZ LOGIC ---
+        const quizData = [
+            {
+                question: "1. My mum has X-ray vision. She ____ everything. (see)",
+                type: "image",
+                choices: ["4.jpg", "5.jpg", "7.jpg"], 
+                answer: "4.jpg"
+            },
+            {
+                question: "2. My mum has super strength.",
+                type: "image",
+                choices: ["2.jpg", "3.jpg", "5.jpg"],
+                answer: "5.jpg"
+            },
+            {
+                question: "3. My mum has secret tentacles.",
+                type: "image",
+                choices: ["7.jpg", "9.jpg", "11.jpg"],
+                answer: "7.jpg"
+            },
+            {
+                question: "4. My mum has super speed.",
+                type: "image",
+                choices: ["11.jpg", "13.jpg", "15.jpg"],
+                answer: "13.jpg"
+            },
+            {
+                question: "5. My mum has healing powers. She’s like a ________.",
+                type: "text",
+                choices: ["teacher", "cook", "doctor"],
+                answer: "doctor"
+            },
+            {
+                question: "6. My mum can sing. She helps me to _____.",
+                type: "text",
+                choices: ["play", "draw", "sleep"],
+                answer: "sleep"
+            },
+            {
+                question: "7. What can your mom do? My mom can __________.",
+                type: "multi-flip",
+                choices: [
+                    { emoji: "🍳", text: "cook" },
+                    { emoji: "🎤", text: "sing" },
+                    { emoji: "💃", text: "dance" },
+                    { emoji: "🧹", text: "clean" },
+                    { emoji: "👩‍🏫", text: "teach" }
+                ]
+            },
+            {
+                question: "8. My mum ___________ do many things.",
+                type: "text",
+                choices: ["👍 can", "👎 can't"],
+                answer: "👍 can"
+            }
+        ];
+
+        let currentQuestionIndex = 0;
+
+        function loadQuestion() {
+            const q = quizData[currentQuestionIndex];
+            document.getElementById('question-text').innerHTML = q.question;
+            const choicesContainer = document.getElementById('choices-container');
+            choicesContainer.innerHTML = '';
+            document.getElementById('quiz-feedback').innerText = '';
+            document.getElementById('next-question-btn').style.display = 'none';
+            document.getElementById('finish-qa-btn').style.display = 'none';
+
+            q.choices.forEach(choice => {
+                if (q.type === 'image') {
+                    const img = document.createElement('img');
+                    img.src = choice;
+                    img.alt = "Choice option";
+                    img.style.width = "250px"; 
+                    img.style.height = "250px"; 
+                    img.style.objectFit = "cover";
+                    img.style.borderRadius = "20px";
+                    img.style.border = "6px solid #ccc";
+                    img.style.boxShadow = "0 6px 12px rgba(0,0,0,0.15)";
+                    img.style.cursor = "pointer";
+                    img.style.transition = "transform 0.2s, border 0.2s";
+                    
+                    img.onmouseover = () => { if(choicesContainer.style.pointerEvents !== 'none') img.style.transform = "scale(1.05)"; };
+                    img.onmouseout = () => { if(choicesContainer.style.pointerEvents !== 'none') img.style.transform = "scale(1)"; };
+                    img.onclick = () => checkAnswer(choice, img);
+                    img.onerror = () => { img.alt = 'Missing: ' + choice; };
+                    
+                    choicesContainer.appendChild(img);
+                } else if (q.type === 'multi-flip') {
+                    const card = document.createElement('div');
+                    card.className = 'flip-card';
+                    card.innerHTML = `
+                        <div class="flip-card-inner">
+                            <div class="flip-card-front">${choice.emoji}</div>
+                            <div class="flip-card-back">${choice.text}</div>
+                        </div>
+                    `;
+                    card.onclick = () => {
+                        if (!card.classList.contains('flipped')) {
+                            card.classList.add('flipped');
+                            playPopSound(); // Trigger reliable built-in pop sound
+                            
+                            if (currentQuestionIndex < quizData.length - 1) {
+                                document.getElementById('next-question-btn').style.display = 'block';
+                            } else {
+                                document.getElementById('finish-qa-btn').style.display = 'inline-block';
+                            }
+                        }
+                    };
+                    choicesContainer.appendChild(card);
+                } else {
+                    const btn = document.createElement('button');
+                    btn.innerText = choice;
+                    btn.style.margin = "15px";
+                    btn.style.padding = "20px 40px"; 
+                    btn.style.fontSize = "36px"; 
+                    btn.onclick = () => checkAnswer(choice, btn);
+                    choicesContainer.appendChild(btn);
+                }
+            });
+        }
+
+        function checkAnswer(selectedChoice, element) {
+            const q = quizData[currentQuestionIndex];
+            const feedback = document.getElementById('quiz-feedback');
+            
+            const choicesContainer = document.getElementById('choices-container');
+            choicesContainer.style.pointerEvents = 'none';
+
+            if (selectedChoice.toLowerCase() === q.answer.toLowerCase()) {
+                feedback.innerText = "⭐ Correct! Great job! ⭐";
+                feedback.style.color = "#4CAF50";
+                if (q.type === 'image') {
+                    element.style.border = "6px solid #4CAF50";
+                } else {
+                    element.style.backgroundColor = "#4CAF50";
+                }
+                
+                // Play reliable built-in happy success chime
+                playSuccessSound();
+                
+            } else {
+                feedback.innerText = "Oops! That's not right. The correct answer was " + q.answer.replace('.jpg', '');
+                feedback.style.color = "#ff3333";
+                if (q.type === 'image') {
+                    element.style.border = "6px solid #ff3333";
+                } else {
+                    element.style.backgroundColor = "#ff3333";
+                }
+            }
+
+            if (currentQuestionIndex < quizData.length - 1) {
+                document.getElementById('next-question-btn').style.display = 'block';
+            } else {
+                document.getElementById('finish-qa-btn').style.display = 'inline-block';
+            }
+        }
+
+        function nextQuestion() {
+            currentQuestionIndex++;
+            document.getElementById('choices-container').style.pointerEvents = 'auto'; 
+            loadQuestion();
+        }
+
+        // --- CLICK-TO-FILL LOGIC FOR CARD PAGE ---
+        function setupClickToFill() {
+            const wordBoxes = document.querySelectorAll('.word-box');
+            const letterBlanks = document.querySelectorAll('.letter-blank');
+
+            // Handling clicking words to place them in the letter
+            wordBoxes.forEach(box => {
+                box.onclick = () => {
+                    // Find the first blank that hasn't been filled yet
+                    const firstEmptyBlank = document.querySelector('.letter-blank:not(.revealed)');
+                    
+                    if (firstEmptyBlank) {
+                        firstEmptyBlank.innerText = box.innerText;
+                        firstEmptyBlank.dataset.sourceId = box.id; // Store which box this came from
+                        firstEmptyBlank.classList.add('revealed');
+                        box.style.display = 'none'; // Removes word from the word bank
+                        playSuccessSound(); // Play chime when word is placed!
+                    }
+                };
+            });
+
+            // Handling clicking a filled blank to return the word back to the word bank
+            letterBlanks.forEach(blank => {
+                blank.onclick = () => {
+                    if (blank.classList.contains('revealed')) {
+                        const sourceId = blank.dataset.sourceId;
+                        if (sourceId) {
+                            const originalBox = document.getElementById(sourceId);
+                            if (originalBox) {
+                                originalBox.style.display = ''; // Restore to word bank
+                            }
+                        }
+                        blank.innerText = ''; // Clear the text from the blank
+                        delete blank.dataset.sourceId; // Remove tracking
+                        blank.classList.remove('revealed'); // Remove formatting making it empty again
+                    }
+                };
+            });
+        }
+
+        // Initialize quiz and story when the file loads
+        updateStoryUI();
+        loadQuestion();
+        setupClickToFill();
+    </script>
+</body>
+</html>
